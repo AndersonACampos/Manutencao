@@ -1,5 +1,51 @@
 # Documentacao do banco de dados
 
+## Finalidade do sistema
+
+Este banco de dados suporta um sistema de controle de manutenção de veículos. O sistema permite que uma pessoa crie uma conta de usuário para acessar a aplicação, cadastre e mantenha seus dados pessoais e informações de contato, registre seus veículos e mantenha o histórico completo das manutenções realizadas em cada veículo.
+
+Com base nesse histórico, o usuário pode planejar as próximas manutenções, acompanhar os procedimentos já executados e calcular os gastos anteriores com mão de obra, peças e demais custos. O modelo também registra os centros de serviço, as peças utilizadas, os valores das intervenções e as fotos associadas a cada manutenção.
+
+## Objetivos de dados
+
+- Gerenciar contas de acesso e perfis de usuários.
+- Centralizar dados pessoais, documentos, endereços, telefones e contatos de emergência.
+- Associar pessoas e usuários aos seus veículos.
+- Registrar marca, modelo, versão, anos, placa, VIN, cor e quilometragem dos veículos.
+- Manter o histórico de manutenção de cada veículo.
+- Registrar data, quilometragem, tipo e descrição de cada manutenção.
+- Registrar custos de mão de obra, peças e despesas adicionais.
+- Associar peças, fornecedores ou fabricantes e centros de serviço às manutenções.
+- Guardar referências a fotos do antes e depois dos serviços.
+- Disponibilizar dados históricos para planejamento e cálculo de gastos.
+
+## Princípios de segurança dos dados
+
+- Dados pessoais, documentos, credenciais e histórico de veículos devem ser tratados como dados privados.
+- O sistema deve ser projetado para que nenhum usuário não autorizado obtenha qualquer dado por interface, API, erro, log, exportação, backup ou integração.
+- Não existe fluxo de dados que dispense autenticação, autorização ou rastreabilidade.
+- Senhas e segredos não devem ser armazenados em texto puro.
+- Documentos devem receber proteção por criptografia e controle de acesso no backend.
+- Identificadores não devem ser considerados prova de autorização.
+- O proprietário de uma conta deve ser validado antes de listar, alterar ou remover veículos e manutenções.
+- Consultas e operações devem aplicar menor privilégio e estar protegidas contra SQL injection.
+- Logs não devem conter senha, documento, token, VIN completo ou dados pessoais desnecessários.
+- Exportações e backups devem receber a mesma classificação e proteção dos dados originais.
+- Backups devem ser criptografados, testados e protegidos contra acesso não autorizado.
+- Auditoria deve registrar ações administrativas e alterações sensíveis sem armazenar conteúdo secreto.
+- O frontend não deve conectar-se diretamente ao banco nem conter credenciais do SQL Server.
+
+## Fluxo principal
+
+1. O usuário cria uma conta em `user.Account`.
+2. Os dados pessoais são registrados em `user.Person`.
+3. Dados complementares podem ser associados à conta por meio de `user.Document`, `user.Address`, `user.Phone` e `user.EmergencyContact`.
+4. Os veículos são cadastrados em `vehicle.Vehicle` e associados à conta.
+5. Cada manutenção é registrada em `vehicle.Maintenance` e vinculada ao veículo e ao centro de serviço.
+6. Peças utilizadas são registradas em `vehicle.MaintenancePart`.
+7. Fotos e evidências são registradas em `vehicle.MaintenancePhoto`.
+8. Os valores registrados permitem consultar gastos anteriores e planejar futuras intervenções.
+
 ## Identificacao
 
 | Item | Valor |
