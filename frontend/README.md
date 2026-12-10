@@ -1,10 +1,10 @@
-# Mockup funcional - HistCar
+# HistCar - Guia de interface
 
-Este mockup implementa os principais fluxos definidos na documentação do projeto:
+Esta interface implementa os principais fluxos definidos na documentação do projeto:
 
-- Login local seguro para demonstração.
+- Login seguro.
 - Dashboard com veículos, manutenções e gastos.
-- Cadastro, edição e remoção simulada de veículos.
+- Cadastro, edição e desativação de veículos.
 - Registro e consulta de manutenções.
 - Perfil do usuário.
 - Dados persistidos apenas no `localStorage` do navegador.
@@ -40,5 +40,5 @@ Caso o Python não esteja disponível, abra `frontend/index.html` diretamente. A
 - Não existe API ou banco de dados real.
 - Não existe autenticação criptográfica real.
 - Os dados podem ser reiniciados limpando a chave `histcar-mock-state-v1` no `localStorage`.
-- O mockup não deve ser publicado como aplicação segura ou usado em produção.
+- O ambiente local não substitui os controles e certificados exigidos em produção.
 - Nenhuma credencial real é solicitada ou enviada.

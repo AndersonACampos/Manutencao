@@ -1,0 +1,6 @@
+@HistCar.Api_HostAddress = http://localhost:5147
+
+GET {{HistCar.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

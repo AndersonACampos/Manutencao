@@ -1,16 +1,16 @@
 :root {
-  --ink: #10211f;
-  --muted: #667873;
-  --green-950: #092b27;
-  --green-800: #14574f;
-  --green-700: #1b7567;
-  --green-100: #ddede8;
-  --cream: #f5f7f2;
+  --ink: #17233c;
+  --muted: #64748b;
+  --green-950: #102a43;
+  --green-800: #0078d4;
+  --green-700: #106ebe;
+  --green-100: #dbeafe;
+  --cream: #f3f6fb;
   --white: #ffffff;
-  --line: #dfe6e2;
-  --orange: #df8d38;
+  --line: #d8e1ec;
+  --orange: #60a5fa;
   --red: #a53f3f;
-  --shadow: 0 12px 32px rgba(16, 33, 31, 0.08);
+  --shadow: 0 12px 32px rgba(23, 35, 60, 0.10);
 }
 
 * { box-sizing: border-box; }
@@ -54,8 +54,8 @@ button { cursor: pointer; }
   position: relative;
   overflow: hidden;
   background:
-    linear-gradient(145deg, rgba(9,43,39,.72), rgba(20,87,79,.92)),
-    radial-gradient(circle at 70% 30%, #65b3a3 0, transparent 22%);
+    linear-gradient(145deg, rgba(16,42,67,.82), rgba(0,120,212,.94)),
+    radial-gradient(circle at 70% 30%, #60a5fa 0, transparent 22%);
   color: var(--white);
   display: grid;
   align-content: end;
@@ -110,10 +110,46 @@ button { cursor: pointer; }
 }
 .field input:focus, .field select:focus, .field textarea:focus {
   border-color: var(--green-700);
-  box-shadow: 0 0 0 3px rgba(27,117,103,.12);
+  box-shadow: 0 0 0 3px rgba(0,120,212,.14);
 }
 .field textarea { min-height: 90px; resize: vertical; }
 .field-error { color: var(--red); font-size: 12px; min-height: 16px; }
+.money-input {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--white);
+  overflow: hidden;
+}
+.money-input:focus-within {
+  border-color: var(--green-700);
+  box-shadow: 0 0 0 3px rgba(0,120,212,.14);
+}
+.money-input span {
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border-right: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 800;
+  background: #f8fafc;
+}
+.money-input input,
+.parts-grid-row .money-input input {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 10px;
+  width: 100%;
+  background: transparent;
+  outline: none;
+}
+.parts-grid-row .money-input { min-height: 40px; }
 
 .button {
   border: 0;
@@ -143,7 +179,7 @@ button { cursor: pointer; }
   border-radius: 10px;
   color: var(--muted);
   font-size: 12px;
-  background: #fafcf9;
+  background: #f8fafc;
 }
 
 .art-content { position: relative; z-index: 1; max-width: 560px; }
@@ -155,7 +191,7 @@ button { cursor: pointer; }
   position: sticky;
   top: 0;
   height: 100vh;
-  background: var(--green-950);
+  background: #0f3d68;
   color: var(--white);
   padding: 26px 18px;
   display: flex;
@@ -221,8 +257,8 @@ button { cursor: pointer; }
   gap: 8px;
   margin-bottom: 18px;
   color: var(--green-800);
-  background: #edf7f3;
-  border: 1px solid #cce3dc;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
   border-radius: 9px;
   padding: 9px 12px;
   font-size: 12px;
@@ -287,7 +323,7 @@ button { cursor: pointer; }
   width: 48px;
   height: 48px;
   border-radius: 10px;
-  background: #dfe9e5;
+  background: #dbeafe;
   display: grid;
   place-items: center;
   color: var(--green-800);
@@ -303,7 +339,7 @@ button { cursor: pointer; }
 .vehicle-card { overflow: hidden; }
 .vehicle-visual {
   height: 150px;
-  background: linear-gradient(135deg, #e7efec, #cadbd5);
+  background: linear-gradient(135deg, #edf4fb, #cbdcf1);
   display: grid;
   place-items: center;
   color: var(--green-800);
@@ -328,7 +364,7 @@ button { cursor: pointer; }
 .table-card { overflow: hidden; }
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table th, .data-table td { text-align: left; padding: 13px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
-.data-table th { color: var(--muted); background: #fafcfb; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.data-table th { color: var(--muted); background: #f8fafc; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .data-table tr:last-child td { border-bottom: 0; }
 
 .form-card { max-width: 760px; padding: 22px; }
@@ -356,6 +392,71 @@ button { cursor: pointer; }
 
 .empty-state { text-align: center; padding: 42px 20px; color: var(--muted); }
 .empty-state strong { display: block; color: var(--ink); margin-bottom: 6px; }
+.form-card dl {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 10px 16px;
+  margin: 16px 0 22px;
+}
+.form-card dt { color: var(--muted); font-size: 13px; font-weight: 800; }
+.form-card dd { margin: 0; font-size: 13px; }
+
+.parts-grid {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 8px 0 18px;
+  min-width: 0;
+}
+.parts-grid legend { color: var(--ink); font-weight: 800; padding: 0 8px; }
+.parts-grid-header, .parts-grid-row {
+  display: grid;
+  grid-template-columns: 110px minmax(180px, 1fr) 150px 130px 78px;
+  gap: 10px;
+  align-items: center;
+}
+.parts-grid-header {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.parts-grid-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.parts-grid-row input {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  outline: none;
+}
+.parts-grid-row output {
+  font-weight: 800;
+  color: var(--green-800);
+}
+.parts-grid-row .button { min-height: 38px; padding: 8px; }
+.parts-grid-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.parts-grid-footer strong { color: var(--ink); }
+.parts-grid-footer strong span { color: var(--green-800); }
+
+@media (max-width: 760px) {
+  .parts-grid-header { display: none; }
+  .parts-grid-row {
+    grid-template-columns: 90px 1fr;
+  }
+  .parts-grid-row output,
+  .parts-grid-row .remove-part { grid-column: 2; }
+  .parts-grid-footer { align-items: stretch; flex-direction: column; gap: 10px; }
+}
 
 @media (max-width: 1100px) {
   .grid-cards { grid-template-columns: repeat(2, minmax(0,1fr)); }

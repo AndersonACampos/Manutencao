@@ -32,6 +32,75 @@ function loadState() {
 
 let state = loadState();
 
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: "same-origin",
+    headers: { "Accept": "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
+    ...options
+  });
+  if (response.status === 204) return null;
+  const text = await response.text();
+  let data = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { data = { message: text }; }
+  }
+  if (!response.ok) {
+    throw new Error(data?.message || data?.detail || "Erro na operação.");
+  }
+  return data;
+}
+
+async function bootstrap() {
+  try {
+    await api("/api/auth/me");
+  } catch {
+    state.authenticated = false;
+    return;
+  }
+
+  state.authenticated = true;
+  try {
+    const [profile, vehicles, maintenance] = await Promise.all([
+      api("/api/profile"),
+      api("/api/vehicles"),
+      api("/api/maintenance")
+    ]);
+    state.profile = {
+      fullName: profile.fullName || profile.userName || state.profile.fullName,
+      preferredName: profile.preferredName || "",
+      email: profile.email || state.profile.email,
+      phone: profile.phone || state.profile.phone || "",
+      birthDate: profile.birthDate || ""
+    };
+    state.vehicles = vehicles.map(vehicle => ({
+      id: vehicle.vehicleId,
+      make: vehicle.make,
+      model: vehicle.model,
+      version: vehicle.version || "",
+      year: vehicle.modelYear || vehicle.manufactureYear || null,
+      plate: vehicle.plate || "",
+      vin: vehicle.vin || "",
+      color: vehicle.color || "",
+      mileage: Number(vehicle.mileage),
+      active: vehicle.isActive
+    }));
+    state.maintenance = maintenance.map(item => ({
+      id: item.maintenanceId,
+      vehicleId: item.vehicleId,
+      date: item.maintenanceDate,
+      type: item.maintenanceType,
+      center: item.serviceCenter || "Não informado",
+      odometer: Number(item.odometerKm),
+      labor: Number(item.laborCost),
+      parts: Number(item.partsCost || 0),
+      other: Number(item.otherCost),
+      description: item.description || ""
+    }));
+  } catch {
+    notify("Não foi possível carregar todos os dados do servidor.");
+  }
+}
+
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
@@ -49,10 +118,141 @@ function brl(value) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(value) || 0);
 }
 
+function formatMoneyInput(value) {
+  const number = parseMoneyInput(value);
+  return number === null ? "" : brl(number).replace("R$", "R$ ");
+}
+
+function applyMoneyMask(input) {
+  if (!input) return;
+  input.addEventListener("blur", () => {
+    const number = parseMoneyInput(input.value);
+    if (number !== null) input.value = formatMoneyInput(number);
+  });
+  input.addEventListener("keydown", event => {
+    if (event.key !== "Enter") return;
+    const number = sumExpression(input.value);
+    if (number !== null) {
+      event.preventDefault();
+      input.value = formatMoneyInput(number);
+    }
+  });
+}
+
 function formatDate(value) {
   if (!value) return "-";
   const [year, month, day] = value.split("-");
   return `${day}/${month}/${year}`;
+}
+
+function formatDateInput(value) {
+  if (!value) return "";
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return value;
+  const [year, month, day] = String(value).slice(0, 10).split("-");
+  return year && month && day ? `${day}/${month}/${year}` : "";
+}
+
+function parseDateInput(value) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value).trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getFullYear() !== Number(year) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return null;
+  return `${year}-${month}-${day}`;
+}
+
+function sumExpression(value) {
+  const text = String(value ?? "").replace(/R\$\s*/gi, "").trim();
+  if (!text) return 0;
+  if (!/^[\d.,+\s]+$/.test(text)) return null;
+
+  let normalized = text.replace(/\s+/g, "");
+  if (normalized.includes(",")) {
+    normalized = normalized.replace(/\./g, "").replace(/,/g, ".");
+  }
+
+  const parts = normalized.split("+").filter(Boolean);
+  if (!parts.length) return null;
+
+  let total = 0;
+  for (const part of parts) {
+    const number = Number(part);
+    if (!Number.isFinite(number) || number < 0) return null;
+    total += number;
+  }
+  return Math.round((total + Number.EPSILON) * 100) / 100;
+}
+
+function parseMoneyInput(value) {
+  let text = String(value ?? "").replace(/R\$\s*/gi, "").trim();
+  if (!text) return 0;
+  text = text.replace(/\./g, "").replace(",", ".");
+  const number = Number(text);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+function addPartRow(container, part = {}) {
+  if (!container) return;
+  const row = document.createElement("div");
+  row.className = "parts-grid-row";
+  row.innerHTML = `
+    <input type="number" name="partQuantity" min="0.01" step="0.01" value="${esc(part.quantity ?? 1)}" aria-label="Quantidade da peça">
+    <input type="text" name="partName" maxlength="200" value="${esc(part.name || "")}" placeholder="Nome da peça" aria-label="Nome da peça">
+    <div class="money-input"><span aria-hidden="true">R$</span><input type="text" name="partUnitCost" inputmode="decimal" value="${part.unitCost != null ? esc(String(part.unitCost).replace(".", ",")) : "0,00"}" placeholder="0,00" aria-label="Valor unitário"></div>
+    <output name="partTotal">R$ 0,00</output>
+    <button type="button" class="button button-danger remove-part" aria-label="Remover peça">Excluir</button>
+  `;
+  container.append(row);
+
+  const update = () => {
+    const quantity = Number(row.querySelector('[name="partQuantity"]').value) || 0;
+    const unitCost = parseMoneyInput(row.querySelector('[name="partUnitCost"]').value);
+    const total = unitCost === null ? null : Math.round((quantity * unitCost + Number.EPSILON) * 100) / 100;
+    row.querySelector('[name="partTotal"]').textContent = total === null ? "Inválido" : brl(total);
+    updatePartsGridTotal(container);
+  };
+  row.querySelectorAll("input").forEach(input => input.addEventListener("input", update));
+  applyMoneyMask(row.querySelector('[name="partUnitCost"]'));
+  row.querySelector(".remove-part").addEventListener("click", () => {
+    row.remove();
+    updatePartsGridTotal(container);
+  });
+  update();
+}
+
+function updatePartsGridTotal(container) {
+  if (!container) return;
+  let total = 0;
+  container.querySelectorAll(".parts-grid-row").forEach(row => {
+    const quantity = Number(row.querySelector('[name="partQuantity"]').value) || 0;
+    const unitCost = parseMoneyInput(row.querySelector('[name="partUnitCost"]').value);
+    if (unitCost !== null) total += quantity * unitCost;
+  });
+  const totalElement = document.querySelector("#parts-grid-total");
+  if (totalElement) totalElement.textContent = brl(total);
+}
+
+function collectMaintenanceParts(container) {
+  const parts = [];
+  if (!container) return parts;
+  container.querySelectorAll(".parts-grid-row").forEach(row => {
+    const quantity = Number(row.querySelector('[name="partQuantity"]').value);
+    const name = row.querySelector('[name="partName"]').value.trim();
+    const unitCost = parseMoneyInput(row.querySelector('[name="partUnitCost"]').value);
+    if (name && quantity > 0 && unitCost !== null) {
+      parts.push({ partId: null, quantity, unitCost, discount: 0, notes: name });
+    }
+  });
+  return parts;
+}
+
+function formatPhoneInput(value) {
+  let digits = String(value || "").replace(/\D/g, "").slice(0, 11);
+  if (digits.length > 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  if (digits.length > 6) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  if (digits.length > 2) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length > 0) return `(${digits}`;
+  return "";
 }
 
 function initials(name) {
@@ -109,9 +309,10 @@ function loginPage() {
             <a href="#/forgot-password">Esqueci minha senha</a>
           </div>
           <button class="button button-primary button-block" type="submit">Entrar com segurança</button>
+          <p style="text-align:center"><a class="text-link" href="#/register">Criar uma conta</a></p>
         </form>
         <div class="login-demo">
-          Mockup local: nenhum dado é enviado. Use qualquer senha com pelo menos 8 caracteres.
+          Use seu usuário e senha cadastrados para acessar o sistema.
         </div>
       </section>
       <aside class="login-art" aria-label="Apresentação do sistema">
@@ -139,7 +340,7 @@ function registerPage() {
           <button class="button button-primary button-block" type="submit">Criar conta</button>
           <p><a class="text-link" href="#/login">Já tenho uma conta</a></p>
         </form>
-        <div class="login-demo">Cadastro demonstrativo local. Nenhum dado pessoal é enviado.</div>
+        <div class="login-demo">        Os dados são processados com segurança pelo sistema.</div>
       </section>
       <aside class="login-art"><div class="art-content"><h2>Organize a próxima revisão.</h2><p>Um histórico seguro começa com um cadastro simples.</p></div></aside>
     </main>
@@ -191,7 +392,7 @@ function shell(title, content, activeRoute) {
           </div>
         </header>
         <div class="content">
-          <div class="security-banner" role="note">Protegido no mockup: dados simulados, nenhuma chamada externa e nenhuma credencial real.</div>
+          <div class="security-banner" role="note">Dados protegidos por autenticação e validação no servidor.</div>
           ${content}
         </div>
       </section>
@@ -207,7 +408,7 @@ function dashboardPage() {
     <section class="grid-cards" aria-label="Resumo">
       <article class="card stat-card"><span>Veículos ativos</span><strong>${activeVehicles}</strong><small>${state.vehicles.length} cadastrados</small></article>
       <article class="card stat-card"><span>Manutenções</span><strong>${state.maintenance.length}</strong><small>Histórico completo</small></article>
-      <article class="card stat-card"><span>Gasto registrado</span><strong>${brl(totalSpent)}</strong><small>Período demonstrativo</small></article>
+      <article class="card stat-card"><span>Gasto registrado</span><strong>${brl(totalSpent)}</strong><small>Histórico completo</small></article>
       <article class="card stat-card"><span>Próxima revisão</span><strong>3.250 km</strong><small>Planeje antecipadamente</small></article>
     </section>
     <section class="dashboard-grid">
@@ -297,7 +498,9 @@ function numberField(label, name, value, min, max) {
 }
 
 function maintenancePage() {
-  const rows = state.maintenance.map(item => {
+  const activeVehicleIds = new Set(state.vehicles.filter(vehicle => vehicle.active).map(vehicle => vehicle.id));
+  const visibleMaintenance = state.maintenance.filter(item => activeVehicleIds.has(item.vehicleId));
+  const rows = visibleMaintenance.map(item => {
     const vehicle = vehicleById(item.vehicleId);
     return `
       <tr>
@@ -307,7 +510,7 @@ function maintenancePage() {
         <td>${esc(item.center)}</td>
         <td>${Number(item.odometer).toLocaleString("pt-BR")} km</td>
         <td><strong>${brl(maintenanceTotal(item))}</strong></td>
-        <td><button class="button button-secondary" data-view-maintenance="${item.id}">Detalhes</button></td>
+        <td><button type="button" class="button button-secondary" data-view-maintenance="${item.id}">Detalhes</button></td>
       </tr>`;
   }).join("");
   return shell("Manutenções", `
@@ -322,24 +525,110 @@ function maintenancePage() {
 }
 
 function maintenanceForm() {
-  const options = state.vehicles.map(vehicle => `<option value="${vehicle.id}">${esc(vehicle.make)} ${esc(vehicle.model)} • ${esc(vehicle.plate)}</option>`).join("");
+  const activeVehicles = state.vehicles.filter(vehicle => vehicle.active);
+  const options = activeVehicles.map(vehicle => `<option value="${vehicle.id}">${esc(vehicle.make)} ${esc(vehicle.model)} • ${esc(vehicle.plate)}</option>`).join("");
+  const today = formatDateInput(new Date().toISOString().slice(0, 10));
   return shell("Nova manutenção", `
     <section class="card form-card">
       <form id="maintenance-form">
         <div class="form-grid">
           <div class="field"><label for="vehicleId">Veículo</label><select id="vehicleId" name="vehicleId" required>${options}</select></div>
-          ${textField("Data", "date", new Date().toISOString().slice(0, 10))}
+          <div class="field">
+            <label for="date">Data da manutenção</label>
+            <input id="date" name="date" type="text" inputmode="numeric" autocomplete="off" maxlength="10" value="${today}" placeholder="dd/MM/aaaa" required>
+            <span class="field-error"></span>
+          </div>
           ${textField("Centro de serviço", "center", "", "Ex.: Oficina autorizada", true)}
           ${numberField("Quilometragem", "odometer", 0, 0, 9999999)}
           ${textField("Tipo", "type", "", "Ex.: Troca de óleo", true)}
-          ${numberField("Mão de obra", "labor", 0, 0, 999999)}
-          ${numberField("Peças", "parts", 0, 0, 999999)}
-          ${numberField("Outros custos", "other", 0, 0, 999999)}
+          <div class="field">
+            <label for="labor">Mão de obra</label>
+            <div class="money-input"><span aria-hidden="true">R$</span><input id="labor" name="labor" type="text" inputmode="decimal" value="0,00" placeholder="Ex.: 100+15,50"></div>
+            <span class="field-error" id="labor-result"></span>
+          </div>
+          <div class="field">
+            <label for="other">Outros custos</label>
+            <div class="money-input"><span aria-hidden="true">R$</span><input id="other" name="other" type="text" inputmode="decimal" value="0,00" placeholder="Ex.: 25+5"></div>
+            <span class="field-error" id="other-result"></span>
+          </div>
         </div>
+        <fieldset class="parts-grid">
+          <legend>Peças utilizadas</legend>
+          <div class="parts-grid-header" aria-hidden="true">
+            <span>Quantidade</span>
+            <span>Peça</span>
+            <span>Valor unitário</span>
+            <span>Total</span>
+            <span></span>
+          </div>
+          <div id="maintenance-parts-rows"></div>
+          <div class="parts-grid-footer">
+            <button type="button" class="button button-secondary" id="add-maintenance-part">+ Adicionar peça</button>
+            <strong>Total de peças: <span id="parts-grid-total">R$ 0,00</span></strong>
+          </div>
+        </fieldset>
         <div class="field"><label for="description">Descrição</label><textarea id="description" name="description" maxlength="1000" placeholder="Descreva o serviço realizado"></textarea></div>
         <div class="form-actions">
           <button type="button" class="button button-secondary" data-cancel>Cancelar</button>
           <button type="submit" class="button button-primary">Salvar manutenção</button>
+        </div>
+      </form>
+    </section>
+  `, "/maintenance");
+}
+
+function maintenanceDetailsPage(id) {
+  const item = state.maintenance.find(record => record.id === Number(id));
+  if (!item) {
+    return shell("Detalhes da manutenção", `<div class="card empty-state"><strong>Manutenção não encontrada</strong><a class="text-link" href="#/maintenance">Voltar à lista</a></div>`, "/maintenance");
+  }
+  const vehicle = vehicleById(item.vehicleId);
+  if (!vehicle?.active) {
+    return shell("Detalhes da manutenção", `<div class="card empty-state"><strong>Este veículo está inativo</strong><a class="text-link" href="#/maintenance">Voltar à lista</a></div>`, "/maintenance");
+  }
+  const vehicleOptions = state.vehicles.filter(record => record.active).map(record =>
+    `<option value="${record.id}" ${record.id === item.vehicleId ? "selected" : ""}>${esc(record.make)} ${esc(record.model)} • ${esc(record.plate)}</option>`
+  ).join("");
+  return shell("Detalhes da manutenção", `
+    <section class="card form-card">
+      <form id="maintenance-details-form" data-maintenance-id="${item.id}">
+        <div class="section-header">
+          <h2>Editar manutenção</h2>
+          <span class="badge">${formatDate(item.date)}</span>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label for="detailVehicle">Veículo</label><select id="detailVehicle" name="vehicleId" required>${vehicleOptions}</select></div>
+          <div class="field"><label for="detailDate">Data da manutenção</label><input id="detailDate" name="date" type="text" inputmode="numeric" maxlength="10" value="${esc(formatDateInput(item.date))}" placeholder="dd/MM/aaaa" required></div>
+          ${textField("Centro de serviço", "center", item.center === "Não informado" ? "" : item.center, "Ex.: Oficina autorizada", true)}
+          ${numberField("Quilometragem", "odometer", item.odometer, 0, 9999999)}
+          ${textField("Tipo", "type", item.type, "Ex.: Troca de óleo", true)}
+          <div class="field"><label for="detailLabor">Mão de obra</label><div class="money-input"><span aria-hidden="true">R$</span><input id="detailLabor" name="labor" type="text" inputmode="decimal" value="${String(item.labor).replace(".", ",")}"></div></div>
+          <div class="field"><label for="detailOther">Outros custos</label><div class="money-input"><span aria-hidden="true">R$</span><input id="detailOther" name="other" type="text" inputmode="decimal" value="${String(item.other).replace(".", ",")}"></div></div>
+        </div>
+        <fieldset class="parts-grid">
+          <legend>Peças utilizadas</legend>
+          <div class="parts-grid-header" aria-hidden="true">
+            <span>Quantidade</span>
+            <span>Peça</span>
+            <span>Valor unitário</span>
+            <span>Total</span>
+            <span></span>
+          </div>
+          <div id="maintenance-parts-rows"></div>
+          <div class="parts-grid-footer">
+            <button type="button" class="button button-secondary" id="add-maintenance-part">+ Adicionar peça</button>
+            <strong>Total de peças: <span id="parts-grid-total">R$ 0,00</span></strong>
+          </div>
+        </fieldset>
+        <div class="field"><label for="detailDescription">Descrição</label><textarea id="detailDescription" name="description" maxlength="1000">${esc(item.description || "")}</textarea></div>
+        <div class="grid-cards">
+          <article class="card stat-card"><span>Peças</span><strong>${brl(item.parts)}</strong></article>
+          <article class="card stat-card"><span>Outros custos</span><strong>${brl(item.other)}</strong></article>
+          <article class="card stat-card"><span>Total</span><strong>${brl(maintenanceTotal(item))}</strong></article>
+        </div>
+        <div class="form-actions">
+          <a class="button button-secondary" href="#/maintenance">Voltar</a>
+          <button type="submit" class="button button-primary">Salvar alterações</button>
         </div>
       </form>
     </section>
@@ -361,8 +650,16 @@ function profilePage() {
             ${textField("Nome completo", "fullName", p.fullName, "", true)}
             ${textField("Nome preferido", "preferredName", p.preferredName)}
             ${textField("E-mail", "email", p.email, "", true)}
-            ${textField("Telefone", "phone", p.phone)}
-            ${textField("Data de nascimento", "birthDate", p.birthDate)}
+            <div class="field">
+              <label for="phone">Telefone celular</label>
+              <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" value="${esc(formatPhoneInput(p.phone))}" placeholder="(11) 99999-9999">
+              <span class="field-error"></span>
+            </div>
+            <div class="field">
+              <label for="birthDate">Data de nascimento</label>
+              <input id="birthDate" name="birthDate" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" value="${esc(formatDateInput(p.birthDate))}" placeholder="dd/MM/aaaa">
+              <span class="field-error"></span>
+            </div>
           </div>
           <div class="form-actions">
             <button type="reset" class="button button-secondary">Cancelar</button>
@@ -399,10 +696,12 @@ function render() {
     app.innerHTML = maintenancePage();
   } else if (route === "/maintenance/new") {
     app.innerHTML = maintenanceForm();
+  } else if (route.startsWith("/maintenance/")) {
+    app.innerHTML = maintenanceDetailsPage(route.split("/").pop());
   } else if (route === "/profile") {
     app.innerHTML = profilePage();
   } else {
-    app.innerHTML = shell("Página não encontrada", `<div class="card empty-state"><strong>404</strong>Este endereço não existe no mockup.</div>`, "");
+    app.innerHTML = shell("Página não encontrada", `<div class="card empty-state"><strong>404</strong>Este endereço não existe no sistema.</div>`, "");
   }
   bindEvents();
 }
@@ -413,9 +712,13 @@ function bindEvents() {
   });
 
   document.querySelector("#logout")?.addEventListener("click", () => {
-    state.authenticated = false;
-    saveState();
-    navigate("/login");
+    api("/api/auth/logout", { method: "POST" })
+      .then(() => {
+        state.authenticated = false;
+        saveState();
+        navigate("/login");
+      })
+      .catch(error => notify(error.message));
   });
 
   document.querySelector("#login-form")?.addEventListener("submit", event => {
@@ -431,9 +734,16 @@ function bindEvents() {
       document.querySelector("#password-error").textContent = "A senha deve ter pelo menos 8 caracteres.";
       return;
     }
-    state.authenticated = true;
-    saveState();
-    navigate("/");
+    api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ login: email, password })
+    }).then(() => {
+      state.authenticated = true;
+      saveState();
+      bootstrap().finally(() => navigate("/"));
+    }).catch(error => {
+      document.querySelector("#password-error").textContent = error.message;
+    });
   });
 
   document.querySelector("#register-form")?.addEventListener("submit", event => {
@@ -441,20 +751,32 @@ function bindEvents() {
     const data = new FormData(event.currentTarget);
     const password = String(data.get("registerPassword") || "");
     const confirmation = String(data.get("confirmPassword") || "");
-    if (password.length < 8) {
-      notify("A senha deve ter pelo menos 8 caracteres.");
+    if (password.length < 10) {
+      notify("A senha deve ter pelo menos 10 caracteres.");
       return;
     }
     if (password !== confirmation) {
       notify("As senhas informadas não coincidem.");
       return;
     }
-    state.profile.fullName = String(data.get("userName") || "").trim();
-    state.profile.email = String(data.get("registerEmail") || "").trim();
-    state.authenticated = true;
-    saveState();
-    notify("Conta demonstrativa criada.");
-    navigate("/");
+    api("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        userName: String(data.get("userName") || "").trim(),
+        email: String(data.get("registerEmail") || "").trim(),
+        password,
+        fullName: String(data.get("userName") || "").trim()
+      })
+    }).then(() => {
+      state.authenticated = true;
+      saveState();
+      notify("Conta criada.");
+      bootstrap().finally(() => navigate("/"));
+    }).catch(error => {
+      notify(error.message);
+      const emailField = document.querySelector("#registerEmail");
+      if (error.message.includes("já cadastrado") && emailField) emailField.focus();
+    });
   });
 
   document.querySelector("#forgot-form")?.addEventListener("submit", event => {
@@ -470,17 +792,24 @@ function bindEvents() {
     button.addEventListener("click", () => navigate(`/vehicles/edit/${button.dataset.editVehicle}`));
   });
 
+  document.querySelectorAll("[data-view-maintenance]").forEach(button => {
+    button.addEventListener("click", () => navigate(`/maintenance/${button.dataset.viewMaintenance}`));
+  });
+
   document.querySelectorAll("[data-delete-vehicle]").forEach(button => {
     button.addEventListener("click", () => {
       const id = Number(button.dataset.deleteVehicle);
       const vehicle = vehicleById(id);
       if (!vehicle) return;
       if (!confirm(`Remover ${vehicle.make} ${vehicle.model}?`)) return;
-      state.vehicles = state.vehicles.filter(item => item.id !== id);
-      state.maintenance = state.maintenance.filter(item => item.vehicleId !== id);
-      saveState();
-      notify("Veículo removido do mockup.");
-      render();
+      api(`/api/vehicles/${id}`, { method: "DELETE" })
+        .then(() => {
+          state.vehicles = state.vehicles.map(item => item.id === id ? { ...item, active: false } : item);
+          saveState();
+          notify("Veículo desativado.");
+          render();
+        })
+        .catch(error => notify(error.message));
     });
   });
 
@@ -513,58 +842,211 @@ function bindEvents() {
       notify("Preencha os campos obrigatórios.");
       return;
     }
-    if (editMatch) {
-      const id = Number(editMatch[1]);
-      state.vehicles = state.vehicles.map(vehicle => vehicle.id === id ? { ...vehicle, ...payload } : vehicle);
-      notify("Veículo atualizado.");
-    } else {
-      state.vehicles.push({ id: Date.now(), ...payload });
-      notify("Veículo cadastrado.");
-    }
-    saveState();
-    navigate("/vehicles");
+    const request = {
+      make: payload.make,
+      model: payload.model,
+      version: payload.version || null,
+      manufactureYear: year,
+      modelYear: year,
+      plate: payload.plate,
+      vin: payload.vin,
+      color: payload.color,
+      mileage,
+      isActive: payload.active
+    };
+    const operation = editMatch
+      ? api(`/api/vehicles/${editMatch[1]}`, { method: "PUT", body: JSON.stringify(request) })
+      : api("/api/vehicles", { method: "POST", body: JSON.stringify(request) });
+    operation
+      .then(() => {
+        notify(editMatch ? "Veículo atualizado." : "Veículo cadastrado.");
+        bootstrap().finally(() => navigate("/vehicles"));
+      })
+      .catch(error => notify(error.message));
   });
 
   document.querySelector("#maintenance-form")?.addEventListener("submit", event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const labor = Number(data.get("labor"));
-    const parts = Number(data.get("parts"));
-    const other = Number(data.get("other"));
+    const maintenanceDate = parseDateInput(String(data.get("date")).trim());
+    if (!maintenanceDate) {
+      notify("Informe uma data válida no formato dd/MM/aaaa.");
+      document.querySelector("#date")?.focus();
+      return;
+    }
+    const labor = sumExpression(data.get("labor"));
+    const other = sumExpression(data.get("other"));
+    if (labor === null || other === null) {
+      notify("Use somente números válidos e vírgulas.");
+      return;
+    }
+    const parts = collectMaintenanceParts(document.querySelector("#maintenance-parts-rows"));
+    const partsCost = parts.reduce((total, part) => total + part.quantity * part.unitCost, 0);
     const odometer = Number(data.get("odometer"));
-    if ([labor, parts, other, odometer].some(value => value < 0)) {
+    if ([labor, partsCost, other, odometer].some(value => value < 0) || labor === null) {
       notify("Custos e quilometragem devem ser positivos.");
       return;
     }
-    state.maintenance.unshift({
-      id: Date.now(),
-      vehicleId: Number(data.get("vehicleId")),
-      date: String(data.get("date")),
-      center: String(data.get("center")).trim(),
-      odometer,
-      type: String(data.get("type")).trim(),
-      labor,
-      parts,
-      other,
-      description: String(data.get("description")).trim()
-    });
-    saveState();
-    notify("Manutenção registrada.");
-    navigate("/maintenance");
+    api("/api/maintenance", {
+      method: "POST",
+      body: JSON.stringify({
+        vehicleId: Number(data.get("vehicleId")),
+        serviceCenterId: null,
+        serviceCenterName: String(data.get("center")).trim(),
+        maintenanceDate,
+        odometerKm: odometer,
+        maintenanceType: String(data.get("type")).trim(),
+        description: String(data.get("description")).trim(),
+        laborCost: labor,
+        otherCost: other,
+        partsCost,
+        parts,
+        notes: null
+      })
+    }).then(() => {
+      notify("Manutenção registrada.");
+      bootstrap().finally(() => navigate("/maintenance"));
+    }).catch(error => notify(error.message));
+  });
+
+  document.querySelector("#maintenance-details-form")?.addEventListener("submit", event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const maintenanceId = Number(form.dataset.maintenanceId);
+    const maintenanceDate = parseDateInput(String(data.get("date")).trim());
+    if (!maintenanceDate) {
+      notify("Informe uma data válida no formato dd/MM/aaaa.");
+      document.querySelector("#detailDate")?.focus();
+      return;
+    }
+
+    const labor = sumExpression(data.get("labor"));
+    const other = sumExpression(data.get("other"));
+    if (labor === null || other === null) {
+      notify("Use somente números válidos e vírgulas.");
+      return;
+    }
+    const parts = collectMaintenanceParts(document.querySelector("#maintenance-parts-rows"));
+    const partsCost = parts.reduce((total, part) => total + part.quantity * part.unitCost, 0);
+    const odometer = Number(data.get("odometer"));
+    if ([labor, partsCost, other, odometer].some(value => value < 0)) {
+      notify("Custos e quilometragem devem ser positivos.");
+      return;
+    }
+    const center = String(data.get("center")).trim();
+    if (!center) {
+      notify("Informe o centro automotivo.");
+      document.querySelector("#center")?.focus();
+      return;
+    }
+
+    api(`/api/maintenance/${maintenanceId}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        vehicleId: Number(data.get("vehicleId")),
+        serviceCenterId: null,
+        serviceCenterName: center,
+        maintenanceDate,
+        odometerKm: odometer,
+        maintenanceType: String(data.get("type")).trim(),
+        description: String(data.get("description")).trim(),
+        laborCost: labor,
+        otherCost: other,
+        partsCost,
+        parts,
+        notes: null
+      })
+    }).then(() => {
+      notify("Manutenção atualizada.");
+      bootstrap().finally(() => navigate("/maintenance"));
+    }).catch(error => notify(error.message));
   });
 
   document.querySelector("#profile-form")?.addEventListener("submit", event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    state.profile = {
-      fullName: String(data.get("fullName")).trim(),
-      preferredName: String(data.get("preferredName")).trim(),
-      email: String(data.get("email")).trim(),
-      phone: String(data.get("phone")).trim(),
-      birthDate: String(data.get("birthDate")).trim()
+    const birthDateDisplay = String(data.get("birthDate")).trim();
+    const isoBirthDate = parseDateInput(birthDateDisplay);
+    if (birthDateDisplay && !isoBirthDate) {
+      notify("Informe uma data válida no formato dd/MM/aaaa.");
+      document.querySelector("#birthDate")?.focus();
+      return;
+    }
+    const phoneDigits = String(data.get("phone")).replace(/\D/g, "");
+    if (phoneDigits && !/^(10|11)$/.test(String(phoneDigits.length))) {
+      notify("Informe um telefone celular válido com 10 ou 11 dígitos.");
+      document.querySelector("#phone")?.focus();
+      return;
+    }
+    api("/api/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        fullName: String(data.get("fullName")).trim(),
+        preferredName: String(data.get("preferredName")).trim(),
+        email: String(data.get("email")).trim(),
+        phone: phoneDigits ? String(data.get("phone")).trim() : null,
+        birthDate: isoBirthDate
+      })
+    }).then(() => {
+      const updatedProfile = {
+        fullName: String(data.get("fullName")).trim(),
+        preferredName: String(data.get("preferredName")).trim(),
+        email: String(data.get("email")).trim(),
+        phone: formatPhoneInput(phoneDigits),
+        birthDate: isoBirthDate || ""
+      };
+      state.profile = updatedProfile;
+      saveState();
+      notify("Perfil atualizado.");
+      bootstrap().finally(render);
+    }).catch(error => notify(error.message));
+  });
+
+  document.querySelector("#phone")?.addEventListener("input", event => {
+    event.target.value = formatPhoneInput(event.target.value);
+  });
+
+  document.querySelector("#birthDate")?.addEventListener("input", event => {
+    let digits = event.target.value.replace(/\D/g, "").slice(0, 8);
+    if (digits.length > 4) digits = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    else if (digits.length > 2) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    event.target.value = digits;
+  });
+
+  document.querySelector("#date")?.addEventListener("input", event => {
+    let digits = event.target.value.replace(/\D/g, "").slice(0, 8);
+    if (digits.length > 4) digits = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    else if (digits.length > 2) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    event.target.value = digits;
+  });
+
+  document.querySelector("#detailDate")?.addEventListener("input", event => {
+    let digits = event.target.value.replace(/\D/g, "").slice(0, 8);
+    if (digits.length > 4) digits = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    else if (digits.length > 2) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+    event.target.value = digits;
+  });
+
+  ["labor", "parts", "other"].forEach(name => {
+    const input = document.querySelector(`#${name}`);
+    if (!input) return;
+    applyMoneyMask(input);
+    const calculate = () => {
+      const total = sumExpression(input.value);
+      const result = document.querySelector(`#${name}-result`);
+      if (result) {
+        result.textContent = total === null ? "Expressão inválida" : `Soma: ${brl(total)}`;
+      }
     };
-    saveState();
-    notify("Perfil atualizado no mockup.");
+    input.addEventListener("input", calculate);
+    calculate();
+  });
+
+  ["detailLabor", "detailParts", "detailOther"].forEach(id => {
+    const input = document.querySelector(`#${id}`);
+    if (!input) return;
+    applyMoneyMask(input);
   });
 
   document.querySelector("#vehicle-search")?.addEventListener("input", event => {
@@ -580,7 +1062,33 @@ function bindEvents() {
       row.hidden = !row.textContent.toLowerCase().includes(term);
     });
   });
+
+  const maintenancePartsRows = document.querySelector("#maintenance-parts-rows");
+  if (maintenancePartsRows) {
+    const detailsForm = document.querySelector("#maintenance-details-form");
+    if (detailsForm) {
+      const maintenanceId = Number(detailsForm.dataset.maintenanceId);
+      api(`/api/maintenance/${maintenanceId}/parts`)
+        .then(parts => {
+          if (parts.length) {
+            parts.forEach(part => addPartRow(maintenancePartsRows, {
+              quantity: part.quantity,
+              name: part.notes || part.partName,
+              unitCost: part.unitCost
+            }));
+          } else {
+            addPartRow(maintenancePartsRows);
+          }
+        })
+        .catch(() => addPartRow(maintenancePartsRows));
+    } else {
+      addPartRow(maintenancePartsRows);
+    }
+  }
+  document.querySelector("#add-maintenance-part")?.addEventListener("click", () => {
+    addPartRow(document.querySelector("#maintenance-parts-rows"));
+  });
 }
 
 window.addEventListener("hashchange", render);
-render();
+bootstrap().finally(render);
