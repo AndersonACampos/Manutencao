@@ -9,6 +9,13 @@ Sistema completo de controle de manutenção de veículos baseado nas documenta�
 - Perfil pessoal.
 - Cadastro, atualização e desativação de veículos.
 - Registro e consulta de manutenções.
+- Centros de serviço vinculados às manutenções.
+- Grid de peças com quantidade, descrição e valor unitário.
+- Máscaras brasileiras para data e valores em reais.
+- Edição de manutenções pela tela de detalhes.
+- Ocultação de manutenções de veículos inativos.
+- Atualização imediata do perfil após salvar.
+- Tema visual em tons de azul no estilo Microsoft.
 - Histórico protegido por conta.
 - Dashboard com contagem de veículos, manutenções e gastos.
 - Frontend responsivo servindo na mesma origem da API.
@@ -61,5 +68,7 @@ Server=(local);Database=HistCarDB;Integrated Security=True
 | GET/POST | `/api/vehicles` | Autenticado |
 | PUT/DELETE | `/api/vehicles/{vehicleId}` | Proprietário |
 | GET/POST | `/api/maintenance` | Autenticado |
+| PUT | `/api/maintenance/{maintenanceId}` | Proprietário |
+| GET | `/api/maintenance/{maintenanceId}/parts` | Proprietário |
 | DELETE | `/api/maintenance/{maintenanceId}` | Proprietário |
 | GET | `/api/dashboard` | Autenticado |

@@ -18,6 +18,10 @@ Com base nesse histórico, o usuário pode planejar as próximas manutenções, 
 - Associar peças, fornecedores ou fabricantes e centros de serviço às manutenções.
 - Guardar referências a fotos do antes e depois dos serviços.
 - Disponibilizar dados históricos para planejamento e cálculo de gastos.
+- Filtrar veículos inativos nas consultas de manutenção.
+- Registrar o centro de serviço utilizado em cada manutenção.
+- Permitir que a manutenção seja alterada sem perder o vínculo com o veículo.
+- Armazenar peças individuais com quantidade, valor unitário e total.
 
 ## Princípios de segurança dos dados
 
@@ -466,5 +470,16 @@ Nenhum trigger encontrado nas tabelas consultadas.
 - As contagens usadas no catalogo foram aproximadas por estatisticas de particoes e nao substituem `COUNT(*)`.
 - Nao foram encontradas descricoes estendidas `MS_Description` nos objetos consultados.
 - A tabela `dbo.sysdiagrams` pertence ao conjunto de objetos do Designer do SQL Server e nao representa o dominio de negocio.
+
+## Comportamento atual das principais operações
+
+- Cadastro de conta cria `user.Account` e `user.Person`.
+- Perfil atualiza conta, pessoa e telefone primário.
+- Cadastro de veículo grava o proprietário autenticado.
+- Desativação de veículo utiliza `IsActive=0`, preservando o histórico.
+- Consultas de manutenção retornam apenas veículos ativos.
+- Cadastro e edição da manutenção criam ou reutilizam `vehicle.ServiceCenter`.
+- Cadastro e edição registram peças individuais em `vehicle.MaintenancePart`.
+- Totais de peças são calculados por quantidade × valor unitário.
 
 _Gerado por inspeÃ§Ã£o direta do catÃ¡logo em 2026-12-09._

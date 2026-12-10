@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("HistCar.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b600ac9773fefac5d3ef9c28e8fcb34cf2639ad8")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2380cfbbdad07a0e182b9b629327902a5438ae3c")]
 [assembly: System.Reflection.AssemblyProductAttribute("HistCar.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("HistCar.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

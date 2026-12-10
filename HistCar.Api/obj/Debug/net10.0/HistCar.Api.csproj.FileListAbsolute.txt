@@ -79,6 +79,6 @@ D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net
 D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\HistCar.Api.genruntimeconfig.cache
 D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\ref\HistCar.Api.dll
 D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\compressed\adnl3ef2ej-{0}-nynp2kb4fg-nynp2kb4fg.gz
-D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\compressed\8z6t697obf-{0}-wpoa76og9m-wpoa76og9m.gz
-D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\compressed\hngqr847jm-{0}-phhmnsmq7h-phhmnsmq7h.gz
 D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\compressed\jdemp63q5w-{0}-di5sru5mbx-di5sru5mbx.gz
+D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\compressed\hngqr847jm-{0}-fyd1h7atm8-fyd1h7atm8.gz
+D:\Desenvolvimento\Controle de Manutenção\Manutencao\HistCar.Api\obj\Debug\net10.0\compressed\8z6t697obf-{0}-6ksr07yt78-6ksr07yt78.gz

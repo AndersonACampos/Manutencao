@@ -180,7 +180,7 @@ src/
 | Manutenções | `/vehicles/:vehicleId/maintenance` | Listar histórico |
 | Nova manutenção | `/vehicles/:vehicleId/maintenance/new` | Registrar manutenção |
 | Detalhes da manutenção | `/maintenance/:maintenanceId` | Visualizar custos, peças e fotos |
-| Editar manutenção | `/maintenance/:maintenanceId/edit` | Alterar manutenção |
+| Editar manutenção | `/maintenance/:maintenanceId` | Alterar manutenção diretamente na tela de detalhes |
 
 As rotas podem ser ajustadas conforme o roteador adotado.
 
@@ -223,15 +223,20 @@ Campos:
 
 - Nome completo.
 - Nome preferido.
+- E-mail.
+- Telefone celular.
 - Data de nascimento.
 - Gênero.
 - Nacionalidade.
 
 Regras:
 
-- Validar datas antes do envio.
-- Formatar data conforme localização da aplicação.
+- Validar e formatar telefone como `(DDD) 9XXXX-XXXX`.
+- Validar a data no formato `dd/MM/aaaa` antes do envio.
+- Converter a data brasileira para ISO no backend.
+- Persistir telefone em `user.Phone` e `user.AccountPhone`.
 - Preservar dados não modificados ao salvar.
+- Recarregar perfil após salvar para refletir nome, e-mail, telefone e data.
 
 ### 6.4 Cadastro de veículo
 
@@ -272,12 +277,34 @@ Campos principais:
 
 Peças da manutenção:
 
-- Peça.
 - Quantidade.
-- Custo unitário.
-- Desconto.
-- Custo total calculado.
-- Observações.
+- Nome ou descrição da peça.
+- Valor unitário em reais.
+- Total calculado por quantidade × valor unitário.
+- Ações para adicionar e excluir linhas.
+
+Regras visuais e funcionais:
+
+- Usar máscara brasileira `R$` nos campos de mão de obra, outros custos e valor unitário das peças.
+- Permitir expressões de soma em mão de obra e outros custos, por exemplo `100+15,50`.
+- Ao pressionar Enter, converter a expressão em seu total e aplicar a máscara monetária.
+- Exibir o total de cada peça e o total geral na própria grade.
+- O campo de data usa o formato `dd/MM/aaaa`.
+- O centro de serviço digitado é criado ou reutilizado no cadastro e na edição.
+- A tela de detalhes permite alterar veículo, data, centro, quilometragem, tipo, descrição e custos.
+- Ao salvar, a tela recarrega os dados atualizados e retorna ao contexto correto.
+- Veículos inativos não são exibidos no cadastro de manutenção, na lista e nos detalhes.
+
+## Correções do perfil
+
+A tela de perfil deve:
+
+- Aplicar máscara `(DDD) 9XXXX-XXXX` ao telefone celular.
+- Exibir data de nascimento no formato `dd/MM/aaaa`.
+- Validar uma data real antes de enviar ao backend.
+- Persistir telefone em `user.Phone` e `user.AccountPhone`.
+- Atualizar nome, nome preferido, e-mail, telefone e data imediatamente após salvar.
+- Recarregar os dados persistidos pelo backend após a operação.
 
 Fotos:
 
@@ -335,6 +362,7 @@ A seguir são exemplos de recursos REST. Os nomes finais devem seguir o contrato
 | Criar manutenção | `POST` | `/vehicles/{vehicleId}/maintenance` |
 | Detalhes da manutenção | `GET` | `/maintenance/{maintenanceId}` |
 | Atualizar manutenção | `PUT` | `/maintenance/{maintenanceId}` |
+| Consultar peças da manutenção | `GET` | `/maintenance/{maintenanceId}/parts` |
 | Remover manutenção | `DELETE` | `/maintenance/{maintenanceId}` |
 | Upload de foto | `POST` | `/maintenance/{maintenanceId}/photos` |
 
@@ -711,6 +739,11 @@ Após logout:
 - Sanitização e validação de URLs.
 - Redação de dados sensíveis em mensagens e logs.
 - Proteção contra dados não seguros em templates e links.
+- Máscara e validação de telefone celular.
+- Conversão de `dd/MM/aaaa` para data ISO.
+- Máscaras `R$` em mão de obra, peças e outros custos.
+- Soma de expressões monetárias e cálculo por quantidade.
+- Ocultação de manutenções de veículos inativos.
 
 ### Testes de integração
 
@@ -718,6 +751,12 @@ Após logout:
 - Cadastro e atualização de perfil.
 - CRUD de veículos.
 - CRUD de manutenções.
+- Atualização dos dados do perfil imediatamente após salvar.
+- Persistência e consulta das peças de uma manutenção.
+- Atualização da manutenção pela tela de detalhes.
+- Persistência e reutilização do centro de serviço.
+- Ocultação de manutenções pertencentes a veículos inativos.
+- Bloqueio de nova manutenção para veículo inativo.
 - Upload e remoção de fotos.
 - Mapeamento de erros da API.
 - Proteção de rotas.
@@ -852,3 +891,21 @@ O frontend deve refletir os principais módulos físicos do banco:
 - `vehicle.ServiceCenter`: oficinas e centros de serviço.
 
 O detalhamento das tabelas e relações está disponível em [DATABASE.md](./DATABASE.md).
+
+## 23. Estado atual da implementação
+
+O sistema implementado atualmente entrega:
+
+- Frontend integrado à API ASP.NET Core em `http://localhost:5147`.
+- Persistência no SQL Server `HistCarDB`.
+- Cadastro, login, logout e perfil.
+- Máscara de telefone celular e data de nascimento em `dd/MM/aaaa`.
+- Atualização imediata do perfil após salvar.
+- Cadastro, edição e desativação de veículos.
+- Ocultação de veículos inativos na manutenção.
+- Cadastro e edição de manutenções.
+- Centro de serviço persistido em `vehicle.ServiceCenter`.
+- Grid de peças com quantidade, descrição e valor unitário.
+- Totais por peça e total geral em reais.
+- Máscara `R$` em mão de obra, peças e outros custos.
+- Tema visual em azul no estilo Microsoft.

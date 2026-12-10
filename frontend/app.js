@@ -730,8 +730,8 @@ function bindEvents() {
       document.querySelector("#email-error").textContent = "Informe o e-mail ou usuário.";
       return;
     }
-    if (password.length < 8) {
-      document.querySelector("#password-error").textContent = "A senha deve ter pelo menos 8 caracteres.";
+    if (password.length < 10) {
+      document.querySelector("#password-error").textContent = "A senha deve ter pelo menos 10 caracteres.";
       return;
     }
     api("/api/auth/login", {
